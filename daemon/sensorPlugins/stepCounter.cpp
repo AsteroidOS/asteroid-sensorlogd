@@ -42,15 +42,17 @@ StepCounterPlugin::StepCounterPlugin(QObject* parent, int initInterval, bool dae
     while (!stepcounterSensor->isActive()) { }
     m_settings = new QSettings("asteroid", "sensorlogd");
 
-    if (dayFileExists(sensorPathPrefix) && daemonFresh) {
-        QStringList lastLineData = fileGetPrevRecord(sensorPathPrefix);
-        lastRecordTime = QDateTime::currentDateTime();
-        m_stepsOffset = stepcounterSensor->reading()->steps() - lastLineData[1].toInt(); // we reset the step count, ignoring all steps that may have been taken while the daemon isn't running. Devices which count steps independently will need custom code.
-    } else if (dayFileExists) {
-        lastRecordTime = QDateTime::currentDateTime();
+    lastRecordTime = QDateTime::currentDateTime();
+    if (daemonFresh) {
+        // the counter restarts with the boot, so the stored offset cannot be trusted
+        int todaySoFar = dayFileExists(sensorPathPrefix) ? fileGetPrevRecord(sensorPathPrefix)[1].toInt() : 0;
+        m_stepsOffset = stepcounterSensor->reading()->steps() - todaySoFar; // Devices which count steps independently will need custom code.
+    } else {
+        // same boot, so the counter did not restart and the offset still holds
         m_stepsOffset = m_settings->value("StepCounterPrivate/stepsOffset", 0).toInt();
     }
     m_settings->setValue("StepCounterPrivate/stepsOffset", m_stepsOffset);
+    m_settings->sync();
 }
 
 void StepCounterPlugin::timeUpdate()
