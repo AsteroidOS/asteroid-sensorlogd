@@ -74,22 +74,24 @@ void StepCounterPlugin::triggerRecording()
             QStringList lastLineData = fileGetPrevRecord(sensorPathPrefix);
             m_stepsOffset = rawSteps - lastLineData[1].toInt(); // we scrap the current steps value, recover the last reading from today's file and count from there
                 // The reset is necessary because asteroid doesn't have robust time when it boots up, it takes a while for that to happen. So, instead of dealing with that, we just reset the counter every time there's a date change
-        } else if (lastRecordTime.date() == QDate::currentDate().addDays(-1)) { // this means that a midnight just passed
-            int steps = rawSteps - m_stepsOffset;
-            fileAddRecord(sensorPathPrefix, QString::number(steps), QDateTime(QDate::currentDate().addDays(-1), QTime(23, 59, 59))); // this writes the current step count to the last second of the previous day
-            m_stepsOffset = rawSteps; // and then we 'reset' the step counter
+        } else {
+            if (lastRecordTime.date() == QDate::currentDate().addDays(-1)) { // this means that a midnight just passed
+                int steps = rawSteps - m_stepsOffset;
+                fileAddRecord(sensorPathPrefix, QString::number(steps), QDateTime(QDate::currentDate().addDays(-1), QTime(23, 59, 59))); // this writes the current step count to the last second of the previous day
+            }
+            m_stepsOffset = rawSteps; // and then we 'reset' the step counter, whether one day passed or several
         }
         m_settings->setValue("StepCounterPrivate/stepsOffset", m_stepsOffset);
+        m_settings->sync(); // consumers read the offset from their own QSettings
         qDebug() << "date change detected. Step counter value is " << rawSteps << " and offset is " << m_stepsOffset;
-    } else {
-        int steps = rawSteps - m_stepsOffset;
-        qDebug() << QDateTime::currentDateTime().toString("hh:mm:ss") << " : " << steps << stepcounterSensor->isActive();
-        // we probably ought to do some error checking here
-        if (steps < fileGetPrevRecord(sensorPathPrefix)[1].toInt()) {
-            qDebug() << "error: offset value is less than previous value - not recording"; // this is an error condition which is either caused by a bad offset value or by the sensor being slow and returning a bad value
-            return;
-        }
-        fileAddRecord(sensorPathPrefix, QString::number(steps));
     }
+    int steps = rawSteps - m_stepsOffset;
+    qDebug() << QDateTime::currentDateTime().toString("hh:mm:ss") << " : " << steps << stepcounterSensor->isActive();
+    // we probably ought to do some error checking here
+    if (steps < fileGetPrevRecord(sensorPathPrefix)[1].toInt()) {
+        qDebug() << "error: offset value is less than previous value - not recording"; // this is an error condition which is either caused by a bad offset value or by the sensor being slow and returning a bad value
+        return;
+    }
+    fileAddRecord(sensorPathPrefix, QString::number(steps));
     lastRecordTime = QDateTime::currentDateTime();
 }
