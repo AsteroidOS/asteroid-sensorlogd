@@ -91,11 +91,18 @@ void StepCounterPlugin::triggerRecording()
     }
     int steps = rawSteps - m_stepsOffset;
     qDebug() << QDateTime::currentDateTime().toString("hh:mm:ss") << " : " << steps << stepcounterSensor->isActive();
-    // we probably ought to do some error checking here
-    if (steps < fileGetPrevRecord(sensorPathPrefix)[1].toInt()) {
-        qDebug() << "error: offset value is less than previous value - not recording"; // this is an error condition which is either caused by a bad offset value or by the sensor being slow and returning a bad value
-        return;
+    int prevSteps = fileGetPrevRecord(sensorPathPrefix)[1].toInt();
+    if (steps < prevSteps) { // this is an error condition which is either caused by a bad offset value or by the sensor being slow and returning a bad value
+        m_consecutiveRefusals++;
+        qDebug() << "error: offset value is less than previous value - not recording. refusals in a row:" << m_consecutiveRefusals;
+        if (m_consecutiveRefusals < 2) return; // one low reading from a slow sensor is worth skipping
+        m_stepsOffset = rawSteps - prevSteps; // a second one means the counter restarted under us
+        m_settings->setValue("StepCounterPrivate/stepsOffset", m_stepsOffset);
+        m_settings->sync();
+        steps = prevSteps;
+        qDebug() << "the step counter appears to have restarted. offset rebased to" << m_stepsOffset;
     }
+    m_consecutiveRefusals = 0;
     fileAddRecord(sensorPathPrefix, QString::number(steps));
     lastRecordTime = QDateTime::currentDateTime();
 }
