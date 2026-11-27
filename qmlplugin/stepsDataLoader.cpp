@@ -37,6 +37,9 @@ StepsDataLoader::StepsDataLoader() : QObject()
     m_fileWatcher->addPath(sensorDirPath("stepCounter"));
     QObject::connect(m_fileWatcher,SIGNAL(directoryChanged(const QString)),this,SIGNAL(dataChanged()));
     QObject::connect(m_fileWatcher,SIGNAL(fileChanged(const QString)),this,SIGNAL(dataChanged()));
+    // todayTotal reads the same files, so a binding on it needs the watcher too
+    QObject::connect(m_fileWatcher,SIGNAL(directoryChanged(const QString)),this,SIGNAL(todayTotalChanged()));
+    QObject::connect(m_fileWatcher,SIGNAL(fileChanged(const QString)),this,SIGNAL(todayTotalChanged()));
 }
 
 int StepsDataLoader::getTodayTotal() {
